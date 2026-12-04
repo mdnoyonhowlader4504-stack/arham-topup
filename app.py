@@ -1,3 +1,25 @@
+import urllib.request, threading
+
+NTFY_TOPIC = "arham_topup_admin_9988"
+
+def send_admin_notify(title, msg):
+    def _send():
+        try:
+            req = urllib.request.Request(
+                f"https://ntfy.sh/{NTFY_TOPIC}",
+                data=msg.encode("utf-8"),
+                headers={
+                    "Title": title,
+                    "Priority": "high",
+                    "Click": "https://arham-topup.onrender.com/agent"
+                },
+                method="POST"
+            )
+            urllib.request.urlopen(req, timeout=10)
+        except Exception:
+            pass
+    threading.Thread(target=_send, daemon=True).start()
+
 import os, sqlite3, random
 from datetime import datetime
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
