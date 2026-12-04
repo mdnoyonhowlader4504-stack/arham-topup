@@ -1,25 +1,24 @@
-import urllib.request, threading, ssl
+import urllib.request, ssl
 
 NTFY_TOPIC = "arham_topup_admin_9988"
 
 def send_admin_notify(title, msg):
-    def _send():
-        try:
-            ctx = ssl._create_unverified_context()
-            req = urllib.request.Request(
-                f"https://ntfy.sh/{NTFY_TOPIC}",
-                data=msg.encode("utf-8"),
-                headers={
-                    "Title": title,
-                    "Priority": "high",
-                    "Click": "https://arham-topup.onrender.com/agent"
-                },
-                method="POST"
-            )
-            urllib.request.urlopen(req, context=ctx, timeout=10)
-        except Exception as e:
-            print("Notify Error:", e)
-    threading.Thread(target=_send, daemon=True).start()
+    try:
+        ctx = ssl._create_unverified_context()
+        req = urllib.request.Request(
+            f"https://ntfy.sh/{NTFY_TOPIC}",
+            data=msg.encode("utf-8"),
+            headers={
+                "Title": title,
+                "Priority": "high",
+                "Click": "https://arham-topup.onrender.com/agent",
+                "User-Agent": "ArhamTopupServer/1.0"
+            },
+            method="POST"
+        )
+        urllib.request.urlopen(req, context=ctx, timeout=5)
+    except Exception as e:
+        print("Notify Error:", e)
 
 import os, sqlite3, random
 from datetime import datetime, timedelta, timezone
