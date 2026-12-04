@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="bg-blue-50 border border-blue-100 rounded-xl p-1.5 flex items-center gap-2 mb-3">
+    <span class="brand-blue text-white text-xs font-bold px-2.5 py-1 rounded-lg shrink-0">🔔 নোটিশ</span>
+    <div class="marquee-wrap text-xs font-medium text-gray-700"><span class="marquee-text">ARHAM TOPUP-এ স্বাগতম! যেকোনো ডায়মন্ড প্যাকেজ সিলেক্ট করে সরাসরি এজেন্টের সাথে কথা বলে দ্রুত টপআপ নিন। সাপোর্ট: 01908951470</span></div>
+</div>
+<div class="rounded-2xl overflow-hidden shadow-md mb-3 bg-gradient-to-r from-[#050d24] via-[#0a2363] to-[#133cb5] p-4 text-white border border-blue-400/30">
+    <div class="flex items-center justify-between">
+        <div class="space-y-1.5">
+            <span class="bg-amber-400 text-black text-[10px] font-extrabold px-2 py-0.5 rounded uppercase">24/7 Agent Service</span>
+            <h2 class="text-xl font-extrabold leading-tight">দ্রুত ও নিরাপদ<br><span class="text-amber-400">ফ্রি ফায়ার ডায়মন্ড</span> টপআপ</h2>
+            <p class="text-xs text-blue-100">প্যাকেজ সিলেক্ট করে সরাসরি এজেন্টের সাথে ডিল করুন</p>
+        </div>
+        <div class="w-20 h-20 rounded-2xl bg-blue-500/20 border border-blue-300/30 flex items-center justify-center shrink-0">
+            <svg class="w-12 h-12 text-cyan-300" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 9l10 13L22 9 12 2zm0 3.5L18.5 9 12 18 5.5 9 12 5.5z"/></svg>
+        </div>
+    </div>
+</div>
+<a href="https://wa.me/{{ whatsapp }}" target="_blank" class="flex items-center justify-center gap-2 bg-green-500 text-white font-bold py-2.5 rounded-xl shadow-sm mb-5 text-sm">
+    <span>💬 সরাসরি হোয়াটসঅ্যাপ সাপোর্ট (01908951470)</span>
+</a>
+<h3 class="text-center font-extrabold text-lg text-gray-800 mb-3">Regular & Event Topup 🔥</h3>
+<div class="grid grid-cols-3 gap-2.5 mb-6">
+    {% for key, item in catalog.items() %}
+    <a href="/category/{{ key }}" class="bg-white border border-gray-200 rounded-xl p-1.5 shadow-sm flex flex-col items-center text-center">
+        <div class="cat-card-art w-full aspect-square rounded-lg flex flex-col items-center justify-center p-2 text-white mb-1.5">
+            <span class="text-[9px] font-bold text-amber-300 tracking-wider uppercase mb-1">ARHAM</span>
+            <span class="text-2xl mb-1">{{ item.badge }}</span>
+            <span class="text-[11px] font-extrabold leading-tight text-cyan-200">{{ item.title.split('(')[0] }}</span>
+        </div>
+        <span class="text-[11px] font-bold text-gray-800 leading-tight line-clamp-1">{{ item.title }}</span>
+    </a>
+    {% endfor %}
+</div>
+<div class="bg-gray-50 border border-gray-200 rounded-2xl p-3 mb-4">
+    <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-green-500"></span><h4 class="font-bold text-gray-800 text-sm">সর্বশেষ অর্ডার (Live)</h4></div>
+        <span class="text-[11px] text-green-600 font-semibold">● Active</span>
+    </div>
+    <div class="space-y-2">
+        {% if recent_orders %}
+            {% for o in recent_orders %}
+            <div class="bg-white p-2.5 rounded-xl border border-gray-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-full bg-blue-600 text-white font-bold flex items-center justify-center text-sm">{{ o.user_name[0] | upper }}</div>
+                    <div><p class="text-xs font-bold text-gray-800">{{ o.user_name }}</p><p class="text-[11px] text-gray-500">{{ o.package_name }} - {{ o.price }} TK</p></div>
+                </div>
+                <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full {% if o.status == 'সম্পন্ন' %}bg-green-100 text-green-700{% else %}bg-amber-100 text-amber-700{% endif %}">{{ o.status }}</span>
+            </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-xs text-center text-gray-400 py-3">এখনো কোনো অর্ডার আসেনি।</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

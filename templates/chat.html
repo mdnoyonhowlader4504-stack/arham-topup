@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="flex flex-col h-[calc(100vh-145px)] bg-gray-50 border border-gray-200 rounded-2xl overflow-hidden shadow-sm">
+    <div class="brand-blue text-white px-3.5 py-2.5 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-full bg-white text-brand-blue font-extrabold flex items-center justify-center text-xs">A</div>
+            <div><h3 class="font-bold text-sm leading-tight">ARHAM TOPUP Agent</h3><p class="text-[10px] text-green-300">● Online (মেসেজ, ভয়েস ও স্ক্রিনশট)</p></div>
+        </div>
+        <a href="/orders" class="text-[11px] bg-white/20 px-2.5 py-1 rounded-lg font-semibold">অর্ডার লিস্ট</a>
+    </div>
+    <div id="chat-box" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+        {% for m in msgs %}
+        <div class="flex flex-col {% if m.sender_role == 'user' %}items-end{% else %}items-start{% endif %}">
+            <span class="text-[10px] text-gray-400 mb-0.5">{{ m.sender_name }} • {{ m.created_at }}</span>
+            <div class="max-w-[82%] rounded-2xl px-3 py-2 text-xs shadow-sm {% if m.sender_role == 'user' %}brand-blue text-white rounded-br-none{% else %}bg-white border border-gray-200 text-gray-800 rounded-bl-none{% endif %}">
+                {% if m.msg_type == 'text' %}<p class="whitespace-pre-line leading-relaxed">{{ m.content }}</p>
+                {% elif m.msg_type == 'image' %}<img src="{{ m.content }}" class="rounded-lg max-h-52 object-contain">
+                {% elif m.msg_type == 'voice' %}<audio controls src="{{ m.content }}" class="h-8 w-48"></audio>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <div class="bg-white border-t border-gray-200 p-2 flex items-center gap-1.5">
+        <label class="cursor-pointer p-2 rounded-full bg-blue-50 text-brand-blue shrink-0"><input type="file" id="img-input" accept="image/*" class="hidden" onchange="uploadImage()">📷</label>
+        <button id="voice-btn" onclick="toggleVoice()" class="p-2 rounded-full bg-amber-50 text-amber-600 shrink-0">🎤</button>
+        <input type="text" id="msg-input" placeholder="এজেন্টকে মেসেজ লিখুন..." onkeypress="if(event.key==='Enter') sendText()" class="flex-1 bg-gray-100 rounded-full px-3.5 py-2 text-xs focus:outline-none">
+        <button onclick="sendText()" class="brand-blue text-white px-3 py-2 rounded-full text-xs font-bold shrink-0">Send</button>
+    </div>
+</div>
+<script>
+const socket = io(), room = "{{ room }}", role = "{{ role }}", senderName = "{{ sender_name }}", chatBox = document.getElementById('chat-box');
+chatBox.scrollTop = chatBox.scrollHeight;
+socket.emit('join', {room: room});
+socket.on('new_message', function(m) {
+    if (m.room !== room) return;
+    const align = m.sender_role === 'user' ? 'items-end' : 'items-start', bubble = m.sender_role === 'user' ? 'brand-blue text-white rounded-br-none' : 'bg-white border border-gray-200 text-gray-800 rounded-bl-none';
+    let inner = m.msg_type === 'text' ? `<p class="whitespace-pre-line leading-relaxed">${m.content}</p>` : (m.msg_type === 'image' ? `<img src="${m.content}" class="rounded-lg max-h-52 object-contain">` : `<audio controls src="${m.content}" class="h-8 w-48"></audio>`);
+    chatBox.innerHTML += `<div class="flex flex-col ${align}"><span class="text-[10px] text-gray-400 mb-0.5">${m.sender_name} • ${m.created_at}</span><div class="max-w-[82%] rounded-2xl px-3 py-2 text-xs shadow-sm ${bubble}">${inner}</div></div>`;
+    chatBox.scrollTop = chatBox.scrollHeight;
+});
+function sendText() {
+    const inp = document.getElementById('msg-input'); if (!inp.value.trim()) return;
+    socket.emit('send_text', {room: room, sender_role: role, sender_name: senderName, content: inp.value}); inp.value = '';
+}
+function uploadImage() {
+    const file = document.getElementById('img-input').files[0]; if (!file) return;
+    const fd = new FormData(); fd.append('file', file); fd.append('media_type', 'image'); fd.append('room', room); fd.append('role', role); fd.append('sender_name', senderName);
+    fetch('/upload_media', {method: 'POST', body: fd});
+}
+let mediaRecorder = null, audioChunks = [];
+async function toggleVoice() {
+    const btn = document.getElementById('voice-btn');
+    if (!mediaRecorder || mediaRecorder.state === 'inactive') {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            mediaRecorder = new MediaRecorder(stream); audioChunks = [];
+            mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(audioChunks, { type: 'audio/webm' }), fd = new FormData();
+                fd.append('file', blob, 'voice.webm'); fd.append('media_type', 'voice'); fd.append('room', room); fd.append('role', role); fd.append('sender_name', senderName);
+                fetch('/upload_media', {method: 'POST', body: fd}); stream.getTracks().forEach(t => t.stop());
+            };
+            mediaRecorder.start(); btn.classList.replace('bg-amber-50', 'bg-red-600'); btn.classList.replace('text-amber-600', 'text-white');
+        } catch (err) { alert('মাইক্রোফোন পারমিশন দিন!'); }
+    } else { mediaRecorder.stop(); btn.classList.replace('bg-red-600', 'bg-amber-50'); btn.classList.replace('text-white', 'text-amber-600'); }
+}
+</script>
+{% endblock %}
