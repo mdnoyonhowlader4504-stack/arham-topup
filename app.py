@@ -1,9 +1,11 @@
-import urllib.request, threading
+import urllib.request, threading, ssl
 
 NTFY_TOPIC = "arham_topup_admin_9988"
 
+def send_admin_notify(title, msg):
     def _send():
         try:
+            ctx = ssl._create_unverified_context()
             req = urllib.request.Request(
                 f"https://ntfy.sh/{NTFY_TOPIC}",
                 data=msg.encode("utf-8"),
@@ -14,13 +16,13 @@ NTFY_TOPIC = "arham_topup_admin_9988"
                 },
                 method="POST"
             )
-            urllib.request.urlopen(req, timeout=10)
-        except Exception:
-            pass
+            urllib.request.urlopen(req, context=ctx, timeout=10)
+        except Exception as e:
+            print("Notify Error:", e)
     threading.Thread(target=_send, daemon=True).start()
 
 import os, sqlite3, random
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from flask import Flask, render_template, request, redirect, url_for, session, jsonify
 from flask_socketio import SocketIO, emit, join_room
 from werkzeug.utils import secure_filename
@@ -143,7 +145,8 @@ def create_order():
     if not ff_uid: return jsonify({"status": "error", "message": "দয়া করে Free Fire UID দিন!"})
     cat_title = CATALOG.get(cat_key, {}).get('title', 'TopUp')
     order_code = f"ORD-{random.randint(100000, 999999)}"
-    now = datetime.now().strftime("%d %b %Y, %I:%M %p")
+    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার রিকোয়েস্ট এসেছে!')
+    now = datetime.now(timezone(timedelta(hours=6))).strftime("%d %b %Y, %I:%M %p")
     conn = get_db()
     conn.execute("INSERT INTO orders (order_code, user_email, user_name, category, package_name, price, ff_uid, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                  (order_code, session['user_email'], session['user_name'], cat_title, pkg_name, price, ff_uid, 'Pending', now))
@@ -151,7 +154,6 @@ def create_order():
     conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                  (session['user_email'], 'user', session['user_name'], 'text', auto_msg, now))
     conn.commit(); conn.close()
-    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার রিকোয়েস্ট এসেছে!')
     socketio.emit('new_message', {'room': session['user_email'], 'sender_role': 'user', 'sender_name': session['user_name'], 'msg_type': 'text', 'content': auto_msg, 'created_at': now}, room=session['user_email'])
     return jsonify({"status": "ok", "redirect": url_for('chat_page')})
 
@@ -178,10 +180,10 @@ def upload_media():
     media_type, room, role, sender_name = request.form.get('media_type', 'image'), request.form.get('room'), request.form.get('role', 'user'), request.form.get('sender_name', 'User')
     if file.filename == '': return jsonify({"status": "error"})
     ext = os.path.splitext(file.filename)[1] or ('.webm' if media_type == 'voice' else '.jpg')
-    filename = secure_filename(f"{media_type}_{datetime.now().strftime('%Y%m%d%H%M%S%f')}{ext}")
+    filename = secure_filename(f"{media_type}_{datetime.now(timezone(timedelta(hours=6))).strftime('%Y%m%d%H%M%S%f')}{ext}")
     file.save(os.path.join(app.config['UPLOAD_FOLDER'], filename))
     file_url = f"/static/uploads/{filename}"
-    now = datetime.now().strftime("%I:%M %p")
+    now = datetime.now(timezone(timedelta(hours=6))).strftime("%I:%M %p")
     conn = get_db()
     conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)", (room, role, sender_name, media_type, file_url, now))
     conn.commit(); conn.close()
@@ -206,7 +208,7 @@ def login_page():
         conn = get_db()
         user = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
         if not user:
-            conn.execute("INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, ?)", (name, email, 'google_auto', datetime.now().strftime("%d %B, %Y")))
+            conn.execute("INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, ?)", (name, email, 'google_auto', datetime.now(timezone(timedelta(hours=6))).strftime("%d %B, %Y")))
             conn.commit()
         else:
             name = user['name']
@@ -220,7 +222,7 @@ def login_page():
         if action == 'register':
             if not name or not email or not password: return render_template('login.html', error="সবগুলো ঘর পূরণ করুন!")
             try:
-                conn.execute("INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, ?)", (name, email, password, datetime.now().strftime("%d %B, %Y")))
+                conn.execute("INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, ?)", (name, email, password, datetime.now(timezone(timedelta(hours=6))).strftime("%d %B, %Y")))
                 conn.commit(); session['user_email'], session['user_name'] = email, name; conn.close()
                 return redirect(url_for('home'))
             except sqlite3.IntegrityError:
@@ -265,7 +267,7 @@ def complete_order(order_id):
     order = conn.execute("SELECT * FROM orders WHERE id = ?", (order_id,)).fetchone()
     if order:
         conn.execute("UPDATE orders SET status = 'সম্পন্ন' WHERE id = ?", (order_id,))
-        now = datetime.now().strftime("%I:%M %p")
+        now = datetime.now(timezone(timedelta(hours=6))).strftime("%I:%M %p")
         done_msg = f"✅ আপনার অর্ডার ({order['order_code']} - {order['package_name']}) সফলভাবে সম্পন্ন (Complete) করা হয়েছে! ধন্যবাদ।"
         conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)", (order['user_email'], 'agent', 'ARHAM Agent', 'text', done_msg, now))
         conn.commit()
@@ -278,14 +280,14 @@ def on_join(data): join_room(data['room'])
 
 @socketio.on('send_text')
 def handle_text(data):
+    if data.get('sender_role') == 'user': send_admin_notify('ARHAM TOPUP - New Message', f"{data.get('sender_name', 'User')}: {data.get('content', '')}")
     room, role, name, text = data['room'], data['sender_role'], data['sender_name'], data['content'].strip()
     if not text: return
-    now = datetime.now().strftime("%I:%M %p")
+    now = datetime.now(timezone(timedelta(hours=6))).strftime("%I:%M %p")
     conn = get_db()
     conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)", (room, role, name, 'text', text, now))
     conn.commit(); conn.close()
     emit('new_message', {'room': room, 'sender_role': role, 'sender_name': name, 'msg_type': 'text', 'content': text, 'created_at': now}, room=room)
-    if role == 'user': send_admin_notify('ARHAM TOPUP - New Message', f'{name}: {text}')
 
 if __name__ == '__main__':
     socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)
