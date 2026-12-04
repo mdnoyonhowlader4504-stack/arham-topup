@@ -2,7 +2,6 @@ import urllib.request, threading
 
 NTFY_TOPIC = "arham_topup_admin_9988"
 
-def send_admin_notify(title, msg):
     def _send():
         try:
             req = urllib.request.Request(
@@ -119,7 +118,6 @@ def init_db():
     c.execute('CREATE TABLE IF NOT EXISTS orders (id INTEGER PRIMARY KEY AUTOINCREMENT, order_code TEXT UNIQUE, user_email TEXT, user_name TEXT, category TEXT, package_name TEXT, price INTEGER, ff_uid TEXT, status TEXT DEFAULT "Pending", created_at TEXT)')
     c.execute('CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT, sender_role TEXT, sender_name TEXT, msg_type TEXT, content TEXT, created_at TEXT)')
     conn.commit()
-    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
     conn.close()
 
 init_db()
@@ -153,9 +151,8 @@ def create_order():
     conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                  (session['user_email'], 'user', session['user_name'], 'text', auto_msg, now))
     conn.commit(); conn.close()
-    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
+    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার রিকোয়েস্ট এসেছে!')
     socketio.emit('new_message', {'room': session['user_email'], 'sender_role': 'user', 'sender_name': session['user_name'], 'msg_type': 'text', 'content': auto_msg, 'created_at': now}, room=session['user_email'])
-    send_admin_notify('ARHAM TOPUP - New Message', 'কাস্টমার নতুন মেসেজ পাঠিয়েছে!')
     return jsonify({"status": "ok", "redirect": url_for('chat_page')})
 
 @app.route('/orders')
@@ -188,9 +185,7 @@ def upload_media():
     conn = get_db()
     conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)", (room, role, sender_name, media_type, file_url, now))
     conn.commit(); conn.close()
-    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
     socketio.emit('new_message', {'room': room, 'sender_role': role, 'sender_name': sender_name, 'msg_type': media_type, 'content': file_url, 'created_at': now}, room=room)
-    send_admin_notify('ARHAM TOPUP - New Message', 'কাস্টমার নতুন মেসেজ পাঠিয়েছে!')
     return jsonify({"status": "ok", "url": file_url})
 
 @app.route('/profile')
@@ -213,7 +208,6 @@ def login_page():
         if not user:
             conn.execute("INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, ?)", (name, email, 'google_auto', datetime.now().strftime("%d %B, %Y")))
             conn.commit()
-            send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
         else:
             name = user['name']
         conn.close()
@@ -228,7 +222,6 @@ def login_page():
             try:
                 conn.execute("INSERT INTO users (name, email, password, created_at) VALUES (?, ?, ?, ?)", (name, email, password, datetime.now().strftime("%d %B, %Y")))
                 conn.commit(); session['user_email'], session['user_name'] = email, name; conn.close()
-                send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
                 return redirect(url_for('home'))
             except sqlite3.IntegrityError:
                 conn.close(); return render_template('login.html', error="এই ইমেইল দিয়ে আগেই অ্যাকাউন্ট খোলা হয়েছে!")
@@ -276,9 +269,7 @@ def complete_order(order_id):
         done_msg = f"✅ আপনার অর্ডার ({order['order_code']} - {order['package_name']}) সফলভাবে সম্পন্ন (Complete) করা হয়েছে! ধন্যবাদ।"
         conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)", (order['user_email'], 'agent', 'ARHAM Agent', 'text', done_msg, now))
         conn.commit()
-        send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
         socketio.emit('new_message', {'room': order['user_email'], 'sender_role': 'agent', 'sender_name': 'ARHAM Agent', 'msg_type': 'text', 'content': done_msg, 'created_at': now}, room=order['user_email'])
-        send_admin_notify('ARHAM TOPUP - New Message', 'কাস্টমার নতুন মেসেজ পাঠিয়েছে!')
     conn.close()
     return jsonify({"status": "ok"})
 
@@ -293,9 +284,8 @@ def handle_text(data):
     conn = get_db()
     conn.execute("INSERT INTO messages (room, sender_role, sender_name, msg_type, content, created_at) VALUES (?, ?, ?, ?, ?, ?)", (room, role, name, 'text', text, now))
     conn.commit(); conn.close()
-    send_admin_notify('ARHAM TOPUP - New Order', 'নতুন ডায়মন্ড অর্ডার এসেছে!')
     emit('new_message', {'room': room, 'sender_role': role, 'sender_name': name, 'msg_type': 'text', 'content': text, 'created_at': now}, room=room)
-    send_admin_notify('ARHAM TOPUP - New Message', 'কাস্টমার নতুন মেসেজ পাঠিয়েছে!')
+    if role == 'user': send_admin_notify('ARHAM TOPUP - New Message', f'{name}: {text}')
 
 if __name__ == '__main__':
     socketio.run(app, host='0.0.0.0', port=5000, debug=True, allow_unsafe_werkzeug=True)
